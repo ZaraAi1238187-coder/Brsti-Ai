@@ -1,0 +1,397 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidCodeId(codeId) {
+      return codeId is string && codeId.size() == 6 && codeId.matches('^[0-9]{6}$');
+    }
+
+    function isValidOptionalUrl(val) {
+      return val is string && val.size() <= 320 && (val == '' || val.matches('^https?://.*$'));
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (('email' in request.auth.token) &&
+          ('email_verified' in request.auth.token) &&
+          request.auth.token.email == 'swapnil.123.8187@gmail.com' &&
+          request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // --- Entity Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.email is string && data.email.size() <= 120 &&
+        data.deviceModel is string && data.deviceModel.size() <= 120 &&
+        data.locationText is string && data.locationText.size() <= 200 &&
+        data.premiumActive is bool &&
+        data.banned is bool &&
+        data.trialSecondsUsed is int && data.trialSecondsUsed >= 0 && data.trialSecondsUsed <= 86400 &&
+        data.activatedCode is string && (data.activatedCode == '' || data.activatedCode.matches('^[0-9]{6}$')) &&
+        (!('premiumExpiresAtMillis' in data) || (data.premiumExpiresAtMillis is int && data.premiumExpiresAtMillis >= 0)) &&
+        (!('dailyUsageDate' in data) || (data.dailyUsageDate is string && data.dailyUsageDate.size() <= 20)) &&
+        (!('selectedVoice' in data) || (data.selectedVoice is string && data.selectedVoice.size() <= 60)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        data.lastActiveAt is timestamp;
+    }
+
+    function isValidPromoCode(data) {
+      return data.code is string && data.code.size() == 6 && data.code.matches('^[0-9]{6}$') &&
+        data.used is bool &&
+        data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+        data.usedByUid is string && data.usedByUid.size() <= 128 &&
+        data.usedByEmail is string && data.usedByEmail.size() <= 120 &&
+        data.note is string && data.note.size() <= 100 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPublicConfig(data) {
+      return isValidOptionalUrl(data.premiumWebsiteUrl) &&
+        (!('websiteConnected' in data) || data.websiteConnected is bool) &&
+        data.freeTrialMinutes is int && data.freeTrialMinutes >= 1 && data.freeTrialMinutes <= 120 &&
+        data.announcementHindi is string && data.announcementHindi.size() <= 300 &&
+        data.serverShutdown is bool &&
+        data.serverShutdownMessage is string && data.serverShutdownMessage.size() <= 300 &&
+        (!('limitPopupTitle' in data) || (data.limitPopupTitle is string && data.limitPopupTitle.size() <= 120)) &&
+        (!('limitPopupMessage' in data) || (data.limitPopupMessage is string && data.limitPopupMessage.size() <= 350)) &&
+        data.licensePriceText is string && data.licensePriceText.size() <= 40 &&
+        (!('plan7DaysPriceText' in data) || (data.plan7DaysPriceText is string && data.plan7DaysPriceText.size() <= 40)) &&
+        (!('plan30DaysPriceText' in data) || (data.plan30DaysPriceText is string && data.plan30DaysPriceText.size() <= 40)) &&
+        (!('licenseDiscountText' in data) || (data.licenseDiscountText is string && data.licenseDiscountText.size() <= 80)) &&
+        data.licenseSubtitle is string && data.licenseSubtitle.size() <= 120 &&
+        (!('licensePerksText' in data) || (data.licensePerksText is string && data.licensePerksText.size() <= 400)) &&
+        data.ownerName is string && data.ownerName.size() <= 80 &&
+        data.aboutTagline is string && data.aboutTagline.size() <= 120 &&
+        data.aboutDescription is string && data.aboutDescription.size() <= 400 &&
+        isValidOptionalUrl(data.telegramUrl) &&
+        isValidOptionalUrl(data.whatsappUrl) &&
+        data.privacyContactText is string && data.privacyContactText.size() <= 180 &&
+        data.customGamesJson is string && data.customGamesJson.size() <= 8000 &&
+        (!('activeCodeHashesJson' in data) || (data.activeCodeHashesJson is string && data.activeCodeHashesJson.size() <= 12000)) &&
+        (!('premiumButtonsJson' in data) || (data.premiumButtonsJson is string && data.premiumButtonsJson.size() <= 4000)) &&
+        data.updatedByUid is string && data.updatedByUid.size() >= 1 && data.updatedByUid.size() <= 128 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAppConfig(data) {
+      return isValidPublicConfig(data) &&
+        (!('cloudElevenLabsApiKey' in data) || (data.cloudElevenLabsApiKey is string && data.cloudElevenLabsApiKey.size() <= 160)) &&
+        (!('cloudElevenLabsVoiceId' in data) || (data.cloudElevenLabsVoiceId is string && data.cloudElevenLabsVoiceId.size() <= 80)) &&
+        (!('cloudFirebaseWebApiKey' in data) || (data.cloudFirebaseWebApiKey is string && data.cloudFirebaseWebApiKey.size() <= 160));
+    }
+
+    function isValidChatMessage(data) {
+      return data.sender is string && (data.sender == 'user' || data.sender == 'zara') &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 4000 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAdminRecord(data) {
+      return data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+        data.addedByUid is string && data.addedByUid.size() >= 1 && data.addedByUid.size() <= 128 &&
+        data.createdAt is timestamp;
+    }
+
+    // --- Collection: /users/{userId} ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        isValidUserProfile(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().premiumActive == false &&
+        incoming().banned == false &&
+        incoming().trialSecondsUsed == 0 &&
+        incoming().activatedCode == '' &&
+        incoming().keys().hasAll([
+          'userId', 'displayName', 'email', 'deviceModel', 'locationText',
+          'premiumActive', 'banned', 'trialSecondsUsed', 'activatedCode',
+          'createdAt', 'updatedAt', 'lastActiveAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'displayName', 'email', 'deviceModel', 'locationText',
+          'premiumActive', 'banned', 'trialSecondsUsed', 'activatedCode',
+          'premiumExpiresAtMillis', 'dailyUsageDate', 'selectedVoice',
+          'createdAt', 'updatedAt', 'lastActiveAt'
+        ]) &&
+        incoming().createdAt <= request.time &&
+        incoming().updatedAt <= request.time &&
+        incoming().lastActiveAt <= request.time;
+
+      allow update: if isSignedIn() &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt <= request.time &&
+        (
+          // Action 1: Admin moderation (gift premium w/ duration, ban/unban, reset trial)
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'premiumActive', 'premiumExpiresAtMillis', 'banned', 'trialSecondsUsed',
+              'dailyUsageDate', 'activatedCode', 'displayName', 'deviceModel',
+              'locationText', 'selectedVoice', 'updatedAt', 'lastActiveAt'
+            ])
+          ) ||
+          // Action 2: Owner updates device telemetry, live location, selected voice, and daily trial seconds
+          (
+            request.auth.uid == userId &&
+            existing().banned == false &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'deviceModel', 'locationText', 'trialSecondsUsed',
+              'dailyUsageDate', 'selectedVoice', 'updatedAt', 'lastActiveAt'
+            ]) &&
+            incoming().lastActiveAt <= request.time
+          ) ||
+          // Action 3: Owner atomically redeems a valid unused 6-digit activation code
+          (
+            request.auth.uid == userId &&
+            existing().banned == false &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'premiumActive', 'premiumExpiresAtMillis', 'activatedCode', 'updatedAt'
+            ]) &&
+            incoming().premiumActive == true &&
+            incoming().activatedCode.matches('^[0-9]{6}$') &&
+            exists(/databases/$(database)/documents/promoCodes/$(incoming().activatedCode)) &&
+            get(/databases/$(database)/documents/promoCodes/$(incoming().activatedCode)).data.used == false &&
+            getAfter(/databases/$(database)/documents/promoCodes/$(incoming().activatedCode)).data.used == true &&
+            getAfter(/databases/$(database)/documents/promoCodes/$(incoming().activatedCode)).data.usedByUid == request.auth.uid
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(userId);
+
+      // --- Subcollection: /users/{userId}/messages/{messageId} ---
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(messageId) && request.auth.uid == userId;
+        allow list: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+
+        allow create: if isSignedIn() &&
+          isValidId(userId) &&
+          isValidId(messageId) &&
+          request.auth.uid == userId &&
+          isValidChatMessage(incoming()) &&
+          incoming().keys().hasAll(['sender', 'content', 'createdAt']) &&
+          incoming().keys().hasOnly(['sender', 'content', 'createdAt']) &&
+          incoming().createdAt <= request.time;
+
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(messageId) && request.auth.uid == userId;
+      }
+    }
+
+    // --- Collection: /promoCodes/{codeId} ---
+    match /promoCodes/{codeId} {
+      allow get: if isSignedIn() && isValidCodeId(codeId);
+      allow list: if isAdmin();
+
+      allow create: if isAdmin() &&
+        isValidCodeId(codeId) &&
+        isValidPromoCode(incoming()) &&
+        incoming().code == codeId &&
+        incoming().used == false &&
+        incoming().usedByUid == '' &&
+        incoming().usedByEmail == '' &&
+        incoming().createdByUid == request.auth.uid &&
+        incoming().keys().hasAll([
+          'code', 'used', 'createdByUid', 'usedByUid', 'usedByEmail', 'note', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'code', 'used', 'createdByUid', 'usedByUid', 'usedByEmail', 'note', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().createdAt <= request.time &&
+        incoming().updatedAt <= request.time;
+
+      allow update: if isSignedIn() &&
+        isValidCodeId(codeId) &&
+        isValidPromoCode(incoming()) &&
+        incoming().code == existing().code &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt <= request.time &&
+        (
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'used', 'usedByUid', 'usedByEmail', 'note', 'updatedAt'
+            ])
+          ) ||
+          (
+            existing().used == false &&
+            incoming().used == true &&
+            incoming().usedByUid == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'used', 'usedByUid', 'usedByEmail', 'updatedAt'
+            ]) &&
+            getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.premiumActive == true
+          )
+        );
+
+      allow delete: if isAdmin() && isValidCodeId(codeId);
+    }
+
+    // --- Collection: /publicConfig/{configId} (Non-secret live settings readable by all app installs) ---
+    match /publicConfig/{configId} {
+      allow get: if configId == 'main';
+      allow list: if isAdmin();
+
+      allow create: if isAdmin() &&
+        configId == 'main' &&
+        isValidPublicConfig(incoming()) &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().createdAt <= request.time &&
+        incoming().updatedAt <= request.time;
+
+      allow update: if isAdmin() &&
+        configId == 'main' &&
+        isValidPublicConfig(incoming()) &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt <= request.time;
+
+      allow delete: if false;
+    }
+
+    // --- Collection: /appConfig/{configId} (Signed-in full config including Admin-managed keys) ---
+    match /appConfig/{configId} {
+      allow get: if isSignedIn() && configId == 'main';
+      allow list: if isAdmin();
+
+      allow create: if isAdmin() &&
+        configId == 'main' &&
+        isValidAppConfig(incoming()) &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().createdAt <= request.time &&
+        incoming().updatedAt <= request.time;
+
+      allow update: if isAdmin() &&
+        configId == 'main' &&
+        isValidAppConfig(incoming()) &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt <= request.time;
+
+      allow delete: if false;
+    }
+
+    // --- Collection: /admins/{adminId} ---
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && (request.auth.uid == adminId || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isAdmin() &&
+        isValidId(adminId) &&
+        isValidAdminRecord(incoming()) &&
+        incoming().addedByUid == request.auth.uid &&
+        incoming().keys().hasAll(['email', 'addedByUid', 'createdAt']) &&
+        incoming().keys().hasOnly(['email', 'addedByUid', 'createdAt']) &&
+        incoming().createdAt <= request.time;
+
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(adminId);
+    }
+
+    function isValidDeviceSession(data) {
+      return data.deviceId is string && data.deviceId.size() >= 4 && data.deviceId.size() <= 64 &&
+        data.installSessionId is string && data.installSessionId.size() >= 1 && data.installSessionId.size() <= 64 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.phoneModel is string && data.phoneModel.size() >= 1 && data.phoneModel.size() <= 120 &&
+        data.locationText is string && data.locationText.size() <= 200 &&
+        data.selectedVoice is string && data.selectedVoice.size() <= 60 &&
+        data.hasGeminiKey is bool &&
+        data.banned is bool &&
+        data.premiumActive is bool &&
+        data.premiumExpiresAtMillis is int && data.premiumExpiresAtMillis >= 0 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp &&
+        data.lastActiveAt is timestamp;
+    }
+
+    // --- Collection: /deviceSessions/{deviceId} (Gemini-Key auto-registered devices + live location + Admin ban) ---
+    match /deviceSessions/{deviceId} {
+      allow get: if isValidId(deviceId);
+      allow list: if isAdmin();
+
+      allow create: if isValidId(deviceId) &&
+        isValidDeviceSession(incoming()) &&
+        incoming().deviceId == deviceId &&
+        incoming().banned == false &&
+        incoming().premiumActive == false &&
+        incoming().premiumExpiresAtMillis == 0 &&
+        incoming().keys().hasAll([
+          'deviceId', 'installSessionId', 'displayName', 'phoneModel', 'locationText',
+          'selectedVoice', 'hasGeminiKey', 'banned', 'premiumActive', 'premiumExpiresAtMillis',
+          'createdAt', 'updatedAt', 'lastActiveAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'deviceId', 'installSessionId', 'displayName', 'phoneModel', 'locationText',
+          'selectedVoice', 'hasGeminiKey', 'banned', 'premiumActive', 'premiumExpiresAtMillis',
+          'createdAt', 'updatedAt', 'lastActiveAt'
+        ]) &&
+        incoming().createdAt <= request.time &&
+        incoming().updatedAt <= request.time &&
+        incoming().lastActiveAt <= request.time;
+
+      allow update: if isValidId(deviceId) &&
+        isValidDeviceSession(incoming()) &&
+        incoming().deviceId == existing().deviceId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt <= request.time &&
+        (
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'phoneModel', 'locationText', 'selectedVoice',
+              'hasGeminiKey', 'banned', 'premiumActive', 'premiumExpiresAtMillis',
+              'updatedAt', 'lastActiveAt'
+            ])
+          ) ||
+          (
+            existing().banned == false &&
+            incoming().banned == false &&
+            incoming().premiumActive == existing().premiumActive &&
+            incoming().premiumExpiresAtMillis == existing().premiumExpiresAtMillis &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'installSessionId', 'displayName', 'phoneModel', 'locationText',
+              'selectedVoice', 'hasGeminiKey', 'updatedAt', 'lastActiveAt'
+            ]) &&
+            incoming().lastActiveAt <= request.time
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(deviceId);
+    }
+  }
+}

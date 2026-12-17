@@ -1,0 +1,27 @@
+<resources>
+    <string name="app_name">Brsti Ai</string>
+    <string name="zara_tagline_hi">आपकी हाई-ग्राफिक्स हिंदी AI साथी</string>
+    <string name="sign_in_google">Google से साइन इन करें</string>
+    <string name="sign_in_subtitle">Brsti Ai के साथ अपनी सुरक्षित यात्रा शुरू करें</string>
+    <string name="intro_title">BRSTI AI</string>
+    <string name="intro_subtitle">हाई-ग्राफिक्स न्यूरल हिंदी असिस्टेंट तैयार है</string>
+    <string name="intro_cta">Brsti से मिलें</string>
+    <string name="ask_zara_hint">बृष्टि से हिंदी में कुछ भी पूछें…</string>
+    <string name="send_cd">संदेश भेजें</string>
+    <string name="mic_cd">हिंदी में बोलें</string>
+    <string name="settings_cd">सेटिंग्स खोलें</string>
+    <string name="back_cd">वापस जाएं</string>
+    <string name="voice_toggle_cd">बृष्टि की आवाज़ चालू या बंद करें</string>
+    <string name="zara_avatar_cd">बृष्टि एआई होलोग्राफिक कैरेक्टर</string>
+    <string name="premium_title">Brsti Ai Premium अनलॉक करें</string>
+    <string name="premium_expired_desc">आपका फ्री ट्रायल समय पूरा हो गया है। अनलिमिटेड हिंदी AI चैट, वॉइस असिस्टेंट और सभी हाई-ग्राफिक्स फीचर्स जारी रखने के लिए 6 अंकों का प्रीमियम कोड दर्ज करें।</string>
+    <string name="enter_code_label">6 अंकों का प्रीमियम कोड दर्ज करें</string>
+    <string name="activate_code_btn">कोड वेरिफाई करें</string>
+    <string name="buy_premium_website_btn">वेबसाइट से प्रीमियम कोड लें</string>
+    <string name="banned_title">अकाउंट प्रतिबंधित है</string>
+    <string name="banned_desc">एडमिन द्वारा आपका Brsti Ai अकाउंट सस्पेंड कर दिया गया है। अधिक जानकारी के लिए सपोर्ट से संपर्क करें।</string>
+    <string name="settings_title">सेटिंग्स</string>
+    <string name="admin_panel_title">एडमिन कंट्रोल पैनल</string>
+    <string name="sign_out">साइन आउट करें</string>
+    <string name="zara_accessibility_service_desc">Brsti Ai Hands-Free Control: Allows Brsti to scroll down/up in apps, lock screen, go back, or open home screen only when you give a voice command.</string>
+</resources>

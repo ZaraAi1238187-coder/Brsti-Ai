@@ -1,0 +1,6 @@
+{
+  "name": "Brsti Ai",
+  "description": "Brsti Ai — High-graphics Hindi AI voice & chat companion with premium 6-digit activation codes and a dedicated admin control panel.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
